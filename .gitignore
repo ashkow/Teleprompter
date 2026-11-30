@@ -1,0 +1,17 @@
+# Крупные/data-файлы — ставятся setup.bat, в репозиторий не попадают.
+/runtime/
+/model/
+/.venv/
+/settings.json
+*.exe
+
+# Сгенерированное и мусор.
+__pycache__/
+*.py[cod]
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
+
+# Локальные бэкапы.
+*backup*/

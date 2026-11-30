@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <title>Суфлёр — клиент</title>
+  <style>
+    :root { --font: 32px; --line: 1.35; --focus: 33%; --fg: #f5f5f5; --bg: #000; --accent: #ffd54f; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overscroll-behavior: none; }
+    #app { height: 100%; display: flex; flex-direction: column; }
+    #bar { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+      background: #101010; border-bottom: 1px solid #292929; font-size: 13px; }
+    #dot { width: 10px; height: 10px; border-radius: 50%; background: #d33; flex: 0 0 auto; }
+    #dot.on { background: #4caf50; }
+    #status { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: .85; }
+    button { background: #262626; color: #fff; border: 1px solid #444; border-radius: 8px;
+      padding: 7px 11px; font-size: 14px; touch-action: manipulation; }
+    button:active { background: #3a3a3a; }
+    #viewport { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; position: relative;
+      -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+    #viewport.mirror { transform: scaleX(-1); }
+    #focusline { position: absolute; left: 0; right: 0; top: var(--focus); height: 2px;
+      background: rgba(255, 213, 79, .28); pointer-events: none; z-index: 2; }
+    #content { position: relative; padding: 45vh 18px 55vh; font-size: var(--font);
+      line-height: var(--line); text-align: center; word-break: break-word; }
+    #content p { margin: 0 0 .62em; }
+    #content p.gap { height: .5em; margin: 0; }
+    .w.active { background: var(--accent); color: #111; border-radius: 6px;
+      box-shadow: 0 0 22px rgba(255, 213, 79, .55); }
+    #toast { position: fixed; left: 50%; top: 20%; transform: translateX(-50%);
+      background: rgba(255, 213, 79, .95); color: #111; font-weight: 700; font-size: 18px;
+      padding: 10px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 10; }
+    #toast.show { opacity: 1; }
+    #panel { position: fixed; left: 8px; right: 8px; bottom: 8px; background: #181818f2;
+      border: 1px solid #444; border-radius: 12px; padding: 14px; display: none; z-index: 20;
+      backdrop-filter: blur(8px); }
+    #panel.open { display: block; }
+    .row { display: flex; align-items: center; gap: 10px; margin: 9px 0; font-size: 14px; }
+    .row label { width: 116px; flex: 0 0 auto; }
+    .row input[type=range] { flex: 1; accent-color: var(--accent); }
+    .row output { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+    .hint { opacity: .6; font-size: 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <span id="dot"></span>
+    <span id="status">Подключение…</span>
+    <button id="full" title="Во весь экран (F)">⛶</button>
+    <button id="gear" title="Настройки клиента (S)">⚙</button>
+  </header>
+  <main id="viewport">
+    <div id="content">Ожидание сценария…</div>
+    <div id="focusline"></div>
+  </main>
+</div>
+<div id="toast">Следующий слайд</div>
+<div id="panel">
+  <div class="row"><label>Размер шрифта</label><input id="font" type="range" min="16" max="100" step="1"><output id="fontOut"></output></div>
+  <div class="row"><label>Строка фокуса</label><input id="focus" type="range" min="10" max="80" step="1"><output id="focusOut"></output></div>
+  <div class="row"><label>Межстрочный</label><input id="line" type="range" min="105" max="200" step="5"><output id="lineOut"></output></div>
+  <div class="row"><label>Зеркалирование</label><input id="mirror" type="checkbox"><span style="opacity:.7">отображение справа налево</span></div>
+  <div class="row"><button id="full2" type="button">Во весь экран</button><button id="close" type="button">Готово</button><span class="hint">Настройки хранятся только на этом устройстве.</span></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const viewport = $('viewport'), content = $('content'), dot = $('dot'), status = $('status');
+  const KEY = 'tp.client.settings.v1';
+  const defaults = { font: 32, focus: 33, line: 135, mirror: false };
+  const settings = Object.assign({}, defaults);
+  try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+
+  function saveSettings() { localStorage.setItem(KEY, JSON.stringify(settings)); }
+  function applySettings() {
+    const root = document.documentElement.style;
+    root.setProperty('--font', settings.font + 'px');
+    root.setProperty('--line', (settings.line / 100).toFixed(2));
+    root.setProperty('--focus', settings.focus + '%');
+    viewport.classList.toggle('mirror', !!settings.mirror);
+    $('font').value = settings.font; $('fontOut').textContent = settings.font;
+    $('focus').value = settings.focus; $('focusOut').textContent = settings.focus + '%';
+    $('line').value = settings.line; $('lineOut').textContent = (settings.line / 100).toFixed(2);
+    $('mirror').checked = !!settings.mirror;
+    saveSettings();
+    if (active >= 0) setActive(active, false);
+  }
+  ['font', 'focus', 'line', 'mirror'].forEach((key) => {
+    $(key).addEventListener('input', (event) => {
+      settings[key] = key === 'mirror' ? event.target.checked : Number(event.target.value);
+      applySettings();
+    });
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      (document.documentElement.requestFullscreen ||
+       document.documentElement.webkitRequestFullscreen ||
+       function () {}).call(document.documentElement);
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+    }
+  }
+  $('full').onclick = toggleFullscreen;
+  $('full2').onclick = toggleFullscreen;
+  $('gear').onclick = () => $('panel').classList.toggle('open');
+  $('close').onclick = () => $('panel').classList.remove('open');
+  viewport.addEventListener('dblclick', toggleFullscreen);
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    if (e.code === 'KeyF') { e.preventDefault(); toggleFullscreen(); }
+    else if (e.code === 'KeyS') { e.preventDefault(); $('panel').classList.toggle('open'); }
+    else if (e.code === 'Escape') $('panel').classList.remove('open');
+  });
+
+  let scriptId = null, active = -1, command = 0, toastTimer = 0, connected = false;
+
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1200);
+  }
+
+  function build(payload) {
+    scriptId = payload.script_id || 'default';
+    const words = Array.isArray(payload.words) ? payload.words : [];
+    const frag = document.createDocumentFragment();
+    if (!words.length) {
+      content.textContent = 'Ожидание сценария…';
+      active = -1;
+      return;
+    }
+    let paras = Array.isArray(payload.paras) ? payload.paras : [];
+    if (!paras.length) paras = [words.map((_, i) => i)];
+    paras.forEach((idxs, pi) => {
+      const p = document.createElement('p');
+      if (!Array.isArray(idxs) || !idxs.length) {
+        p.className = 'gap';
+        frag.appendChild(p);
+        return;
+      }
+      idxs.forEach((i) => {
+        const span = document.createElement('span');
+        span.className = 'w';
+        span.dataset.k = String(i);
+        span.textContent = (words[i] || '') + ' ';
+        p.appendChild(span);
+      });
+      frag.appendChild(p);
+    });
+    content.replaceChildren(frag);
+    active = -1;
+  }
+
+  function setActive(idx, smooth) {
+    const old = content.querySelector('.w.active');
+    if (old) old.classList.remove('active');
+    active = idx;
+    if (idx == null || idx < 0) return;
+    const next = content.querySelector('[data-k="' + idx + '"]');
+    if (!next) return;
+    next.classList.add('active');
+    const target = next.offsetTop - viewport.clientHeight * (settings.focus / 100) + next.offsetHeight / 2;
+    viewport.scrollTo({ top: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function applyState(msg) {
+    if (!msg) return;
+    if (msg.type === 'hello') msg = msg.state || {};
+    if (msg.command && msg.command !== command) {
+      command = msg.command;
+      toast('Следующий слайд');
+    }
+    const sid = msg.script_id || '';
+    if (sid !== scriptId || (msg.words && !content.querySelector('.w'))) build(msg);
+    if (typeof msg.active === 'number' && msg.active !== active) setActive(msg.active, true);
+    if (connected) {
+      status.textContent = msg.playing ? 'Синхронизация включена' : 'Пауза — можно выбрать слово нажатием';
+    }
+  }
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let ws;
+    try { ws = new WebSocket(proto + '//' + location.host + '/ws/client'); }
+    catch (e) { setTimeout(connect, 2000); return; }
+    ws.onopen = () => {
+      connected = true;
+      dot.classList.add('on');
+      status.textContent = 'Подключено — жду сценарий';
+    };
+    ws.onclose = () => {
+      connected = false;
+      dot.classList.remove('on');
+      status.textContent = 'Нет связи — повторное подключение…';
+      setTimeout(connect, 2000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    ws.onmessage = (event) => {
+      try { applyState(JSON.parse(event.data)); }
+      catch (e) { console.warn('Некорректное сообщение', e); }
+    };
+  }
+
+  applySettings();
+  connect();
+})();
+</script>
+</body>
+</html>

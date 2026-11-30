@@ -1,0 +1,6 @@
+# DLL-пакеты CUDA для GPU-режима (Windows, nvidia-smi).
+# Ставятся только если setup обнаружил видеокарту NVIDIA или вызван с --gpu.
+nvidia-cublas-cu12>=12.9,<13
+nvidia-cudnn-cu12>=9.28,<10
+nvidia-cuda-nvrtc-cu12>=12.9,<13
+nvidia-cuda-runtime-cu12>=12.9,<13

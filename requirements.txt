@@ -1,0 +1,16 @@
+# Проверенный набор для локального движка и веб-сервера.
+# Точные версии зафиксированы там, где важна совместимость; остальные — минимальные.
+fastapi==0.163.1
+uvicorn==0.54.0
+
+faster-whisper>=1.2.1
+ctranslate2>=4.9.0
+numpy>=2.0,<3
+sounddevice>=0.5.6
+av>=19
+onnxruntime>=1.32
+huggingface_hub>=2.4
+tokenizers>=0.23
+PyYAML>=6
+tqdm>=4
+websockets>=17

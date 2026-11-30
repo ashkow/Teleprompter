@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Суфлёр</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d10'/%3E%3Cg fill='%23ffc857'%3E%3Crect x='14' y='18' width='36' height='6' rx='3'/%3E%3Crect x='14' y='30' width='26' height='6' rx='3'/%3E%3Crect x='14' y='42' width='32' height='6' rx='3' opacity='.45'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ======================= ЭКРАН НАСТРОЙКИ ======================= -->
+<section id="setup" class="screen setup">
+  <div class="card">
+    <header class="brand">
+      <div class="logo" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="brand-text">
+        <h1>Суфлёр</h1>
+        <p>Слушает вашу речь и сам ведёт строку по тексту</p>
+      </div>
+      <div id="engineBadge" class="badge">онлайн</div>
+    </header>
+
+    <div class="grid">
+      <div class="main">
+        <div class="label-row">
+          <label for="script">Текст выступления</label>
+          <span id="stats" class="muted">0 слов · ~0 мин</span>
+        </div>
+        <textarea id="script" spellcheck="false"
+          placeholder="Вставьте текст, который будет читать спикер.&#10;&#10;Абзацы разделяйте пустой строкой. Программа будет слушать микрофон и плавно прокручивать текст вслед за речью."></textarea>
+        <div class="row wrap">
+          <button class="btn" id="fileBtn" type="button">Загрузить .txt / .md</button>
+          <input type="file" id="file" accept=".txt,.md,.markdown,text/plain" hidden />
+          <button class="btn ghost" id="sampleBtn" type="button">Пример текста</button>
+          <button class="btn ghost" id="clearBtn" type="button">Очистить</button>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="field">
+          <span class="label">Распознавание речи</span>
+          <div class="segmented" id="engineSeg" role="tablist">
+            <button type="button" data-engine="web" class="on">Онлайн</button>
+            <button type="button" data-engine="local">Локально</button>
+          </div>
+          <p class="hint" id="engineHint">Работает сразу в Edge или Chrome. Нужен интернет, звук распознаётся в облаке.</p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <span class="label">Микрофон</span>
+            <button class="link" id="micRefresh" type="button">обновить</button>
+          </div>
+          <select id="micSelect" class="select"></select>
+          <p class="hint" id="micHint">Системный микрофон Windows.</p>
+        </div>
+
+        <div class="field">
+          <span class="label">Язык</span>
+          <div class="segmented" id="langSeg">
+            <button type="button" data-lang="ru">RU</button>
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="both" class="on">RU + EN</button>
+            <button type="button" data-lang="auto">Авто</button>
+          </div>
+          <p class="hint" id="langHint">Два распознавателя слушают одновременно — речь на русском и английском подхватывается автоматически.</p>
+        </div>
+
+        <div class="field row spread">
+          <span class="label">Тема</span>
+          <div class="segmented small" id="themeSeg">
+            <button type="button" data-theme="dark" class="on">Тёмная</button>
+            <button type="button" data-theme="light">Светлая</button>
+          </div>
+        </div>
+
+        <label class="switch">
+          <input type="checkbox" id="optMirror" />
+          <span>Зеркальный режим (для телесуфлёра)</span>
+        </label>
+
+        <div class="field">
+          <div class="label-row"><span class="label">Размер текста</span><span id="fontValue" class="muted">56 px</span></div>
+          <input type="range" id="optFont" min="28" max="140" step="2" value="56" />
+        </div>
+      </aside>
+    </div>
+
+    <footer class="actions">
+      <button class="btn primary big" id="startBtn" type="button">
+        <span class="mic-dot"></span> Начать суфлирование
+      </button>
+      <button class="btn ghost" id="demoBtn" type="button">Демо без микрофона</button>
+      <button class="btn ghost" id="clientBtn" type="button" title="Открыть страницу клиента для планшета или телефона">Клиент на планшете</button>
+      <span class="hint flex1" id="supportHint"></span>
+    </footer>
+  </div>
+  <p class="footnote">Пробел — пауза, стрелки — сдвиг текста, PgDn — следующий абзац, +/− — размер шрифта, M — зеркало, F — полный экран. На паузе текст можно прокрутить и нажать на слово, с которого продолжить.</p>
+</section>
+
+<!-- ======================= ЭКРАН ЧТЕНИЯ ======================= -->
+<section id="reader" class="screen reader hidden">
+  <div id="stage">
+    <div id="mirror">
+      <div id="content"></div>
+    </div>
+
+    <div class="fade top"></div>
+    <div class="fade bottom"></div>
+    <div id="marker"></div>
+
+    <div id="topbar">
+      <div id="pill" class="pill" data-state="idle">
+        <i class="dot"></i><span id="pillText">Готов</span>
+      </div>
+      <div id="hud">
+        <span id="langTag">RU + EN</span>
+        <span id="wpm">0 сл/мин</span>
+        <span id="pct">0%</span>
+      </div>
+      <div id="progress"><b id="progressBar"></b></div>
+    </div>
+
+    <div id="pauseTip">Прокрутите текст и нажмите на слово, с которого продолжить</div>
+
+    <div id="bottombar">
+      <button class="ctl" id="pauseBtn" title="Пауза / продолжить (Пробел)">
+        <span class="ctl-ico" id="pauseIco">❚❚</span><span class="ctl-txt" id="pauseTxt">Пауза</span>
+      </button>
+      <button class="ctl" id="resetBtn" title="В начало (Home)"><span class="ctl-ico">↺</span><span class="ctl-txt">В начало</span></button>
+      <button class="ctl" id="fontDownBtn" title="Меньше шрифт (−)"><span class="ctl-ico">A−</span></button>
+      <button class="ctl" id="fontUpBtn" title="Больше шрифт (+)"><span class="ctl-ico">A+</span></button>
+      <button class="ctl" id="mirrorBtn" title="Зеркало (M)"><span class="ctl-ico">⇋</span><span class="ctl-txt">Зеркало</span></button>
+      <button class="ctl" id="settingsBtn" title="Настройки (S)"><span class="ctl-ico">⚙</span><span class="ctl-txt">Настройки</span></button>
+      <button class="ctl" id="exitBtn" title="Выйти (Esc)"><span class="ctl-ico">✕</span><span class="ctl-txt">Выход</span></button>
+    </div>
+
+    <aside id="sheet" class="sheet" aria-hidden="true">
+      <div class="sheet-head">
+        <h2>Настройки</h2>
+        <button class="btn ghost small" id="sheetClose" type="button">Готово</button>
+      </div>
+      <div class="sheet-body">
+        <div class="field">
+          <div class="label-row"><span class="label">Размер текста</span><span class="muted" id="sFontVal">56 px</span></div>
+          <input type="range" id="sFont" min="28" max="160" step="2" />
+        </div>
+        <div class="field">
+          <div class="label-row"><span class="label">Межстрочный интервал</span><span class="muted" id="sLhVal">1.40</span></div>
+          <input type="range" id="sLh" min="1.1" max="2.2" step="0.02" />
+        </div>
+        <div class="field">
+          <div class="label-row"><span class="label">Ширина строки</span><span class="muted" id="sColsVal">34</span></div>
+          <input type="range" id="sCols" min="18" max="70" step="1" />
+        </div>
+        <div class="field">
+          <div class="label-row"><span class="label">Строка фокуса</span><span class="muted" id="sLeadVal">36%</span></div>
+          <input type="range" id="sLead" min="10" max="70" step="1" />
+        </div>
+        <div class="field">
+          <div class="label-row"><span class="label">Плавность слежения</span><span class="muted" id="sFollowVal">средняя</span></div>
+          <input type="range" id="sFollow" min="2" max="18" step="1" />
+        </div>
+
+        <hr />
+
+        <div class="field">
+          <span class="label">Язык распознавания</span>
+          <div class="segmented" id="sLangSeg">
+            <button type="button" data-lang="ru">RU</button>
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="both">RU + EN</button>
+            <button type="button" data-lang="auto">Авто</button>
+          </div>
+          <p class="hint">Смена языка перезапускает распознавание с текущей позиции.</p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <span class="label">Микрофон</span>
+            <button class="link" id="sMicRefresh" type="button">обновить</button>
+          </div>
+          <select id="sMic" class="select"></select>
+          <div class="mic-row">
+            <button class="btn ghost small" id="micTestBtn" type="button">Проверить</button>
+            <div class="meter"><b id="micMeter"></b></div>
+          </div>
+          <p class="hint" id="sMicHint">Системный микрофон Windows.</p>
+          <a class="link" id="soundSettingsBtn" href="ms-settings:sound">Открыть звук Windows →</a>
+        </div>
+
+        <hr />
+
+        <div class="field">
+          <div class="label-row">
+            <span class="label">Python для запуска</span>
+            <span class="muted" id="sPythonStatus">—</span>
+          </div>
+          <input id="sPythonPath" class="text-input" type="text" spellcheck="false"
+                 placeholder="Пусто = встроенный Python" autocomplete="off" />
+          <div class="btn-row">
+            <button class="btn ghost small" id="sPythonSystem" type="button">Системный</button>
+            <button class="btn ghost small" id="sPythonBundled" type="button">Встроенный</button>
+            <button class="btn small" id="sPythonSave" type="button">Сохранить</button>
+          </div>
+          <p class="hint">
+            Путь к <b>python.exe</b>, который будут использовать <b>.bat</b>-файлы.
+            Изменение вступает в силу после перезапуска.<br />
+            Сейчас запущен: <span id="sPythonCurrent">—</span>
+          </p>
+        </div>
+
+        <label class="switch"><input type="checkbox" id="sMirrorH" /><span>Зеркало по горизонтали</span></label>
+        <label class="switch"><input type="checkbox" id="sMirrorV" /><span>Зеркало по вертикали</span></label>
+        <label class="switch"><input type="checkbox" id="sLight" /><span>Светлая тема</span></label>
+
+        <hr />
+        <p class="hint keys">
+          <b>Пробел</b> — пауза · <b>←↑→↓</b> — сдвиг · <b>+ −</b> — шрифт<br />
+          <b>PgDn</b> — следующий абзац · <b>M</b> — зеркало<br />
+          <b>F</b> — полный экран · <b>Home</b> — в начало · <b>Esc</b> — выход<br />
+          На паузе: прокрутка и нажатие на слово — продолжить с него<br />
+          Голосом: <b>«следующий слайд»</b> — тоже следующий абзац
+        </p>
+        <button class="btn ghost" id="relistenBtn" type="button">Перезапустить распознавание</button>
+      </div>
+    </aside>
+
+    <div id="toast" class="toast"></div>
+  </div>
+</section>
+
+<script src="align.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
